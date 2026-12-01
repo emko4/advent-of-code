@@ -5,6 +5,7 @@
     "lib": ["esnext"],
     "target": "ES2022",
     "moduleResolution": "Node",
-    "moduleDetection": "force"
+    "moduleDetection": "force",
+    "ignoreDeprecations": "6.0"
   }
 }
