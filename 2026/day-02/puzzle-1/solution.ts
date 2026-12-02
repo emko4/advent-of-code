@@ -11,7 +11,6 @@ export const solution = (input: string): number => {
     for (let i = 0; i < input.length; i++) {
         const toPosition = positions.indexOf(input[i]);
 
-
         const delta = toPosition - currentPosition;
         const addDistance =  delta <= 0 ? delta + positions.length : delta;
 
