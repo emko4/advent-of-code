@@ -41,8 +41,6 @@ const getTile = (t: [number,number], a: [number, number], b: [number,number], de
 }
 
 const deductTile = (x: number, y: number, deductedTilesMap: TilesMap): Tile | null => {
-    // console.log('Tile: ', [x, y])
-
     const directions: Direction[] = [[-1, 0], [0, 1], [1, 0], [0, -1]]
     const damagedNeighbors: [number,number][] = [];
     const otherNeighbors: [number,number][] = [];
