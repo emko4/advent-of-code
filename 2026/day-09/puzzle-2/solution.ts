@@ -7,6 +7,30 @@ export const processData = (data: Buffer): TilesMap => {
     return data.toString().split('\n').map((line: string) => line.split('') as Tile[]);
 };
 
+const PIPE_DIRECTIONS: Partial<Record<Tile, Direction[]>> = {
+    '|': [[-1, 0], [1, 0]],
+    '-': [[0, -1], [0, 1]],
+    'F': [[0, 1], [1, 0]],
+    '7': [[0, -1], [1, 0]],
+    'L': [[-1, 0], [0, 1]],
+    'J': [[-1, 0], [0, -1]],
+};
+
+const findChainEnd = (from: [number, number], pipe: [number, number], deductedTilesMap: TilesMap): [number, number] => {
+    let previous = from;
+    let current = pipe;
+
+    while (deductedTilesMap[current[0]][current[1]] !== '.') {
+        const [a, b] = PIPE_DIRECTIONS[deductedTilesMap[current[0]][current[1]]]!.map(([dx, dy]): [number, number] => [current[0] + dx, current[1] + dy]);
+        const next = a[0] === previous[0] && a[1] === previous[1] ? b : a;
+
+        previous = current;
+        current = next;
+    }
+
+    return current;
+};
+
 const getTile = (t: [number,number], a: [number, number], b: [number,number], deductedTilesMap: TilesMap): Tile => {
     const isTop = (t[0] === a[0] + 1 && t[1] === a[1]) || (t[0] === b[0] + 1 && t[1] === b[1]);
     const isRight = (t[0] === a[0] && t[1] === a[1] - 1) || (t[0] === b[0] && t[1] === b[1] - 1);
@@ -40,7 +64,7 @@ const getTile = (t: [number,number], a: [number, number], b: [number,number], de
     return '.';
 }
 
-const deductTile = (x: number, y: number, deductedTilesMap: TilesMap): Tile | null => {
+const deductTile = (x: number, y: number, deductedTilesMap: TilesMap, damagedLeft: number): Tile | null => {
     const directions: Direction[] = [[-1, 0], [0, 1], [1, 0], [0, -1]]
     const damagedNeighbors: [number,number][] = [];
     const otherNeighbors: [number,number][] = [];
@@ -95,6 +119,15 @@ const deductTile = (x: number, y: number, deductedTilesMap: TilesMap): Tile | nu
         }
     }
 
+    if (otherNeighbors.length === 1 && damagedLeft > 2) {
+        const [endX, endY] = findChainEnd([x, y], otherNeighbors[0], deductedTilesMap);
+        const endIndex = damagedNeighbors.findIndex(([nx, ny]) => nx === endX && ny === endY);
+
+        if (endIndex !== -1) {
+            damagedNeighbors.splice(endIndex, 1);
+        }
+    }
+
     if (otherNeighbors.length === 1 && damagedNeighbors.length === 1) {
         return getTile([x, y], otherNeighbors[0], damagedNeighbors[0], deductedTilesMap);
     }
@@ -110,14 +143,6 @@ const deductTile = (x: number, y: number, deductedTilesMap: TilesMap): Tile | nu
     return '.'
 }
 
-const printMap = (map: TilesMap): void => {
-    const mapT = map.reduce((acc, line) => {
-        return acc + line.join('') + '\n';
-    }, '');
-
-    console.log(mapT);
-}
- 
 const deductTiles = (map: TilesMap): TilesMap => {
     const deductedTilesMap: TilesMap = [];
     const queue: [number, number][] = [];
@@ -131,6 +156,7 @@ const deductTiles = (map: TilesMap): TilesMap => {
         }
     }
 
+    let damagedLeft = queue.length;
     let backToQueueCounter = 0;
     while(queue.length > 0 && backToQueueCounter < queue.length) {
         const currentDamagedTile = queue.shift();
@@ -140,7 +166,7 @@ const deductTiles = (map: TilesMap): TilesMap => {
         }
 
         const [x, y] =  currentDamagedTile;
-        const tile = deductTile(x, y, deductedTilesMap);
+        const tile = deductTile(x, y, deductedTilesMap, damagedLeft);
 
         if (tile === null) {
             continue;
@@ -153,6 +179,7 @@ const deductTiles = (map: TilesMap): TilesMap => {
             queue.push(currentDamagedTile);
         } else {
             backToQueueCounter = 0;
+            damagedLeft -= 1;
         }
     }
 
@@ -186,7 +213,5 @@ const countTime = (map: TilesMap): number => {
 }
 
 export const solution = (map: TilesMap): number => {
-    const deductedMap = deductTiles(map);
-
-    return countTime(deductedMap);
+    return countTime(deductTiles(map));
 };
