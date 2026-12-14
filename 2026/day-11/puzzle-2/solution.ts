@@ -62,39 +62,81 @@ const processInstructionBackward = (result: number, instruction: Instruction): n
     return result;
 }
 
-type QueueItem = { value: number, instructionIndex: number };
+type Range = [number, number];
 
-export const solution = (input: Instruction[]): number => {
-    const start: QueueItem = { value: 2026, instructionIndex: input.length - 1 };
-    const queue: QueueItem[] = [start];
+const clipRange = ([from, to]: Range, met: boolean, condition?: Condition): Range | null => {
+    if (!condition) {
+        return met ? [from, to] : null;
+    }
 
-    let solutions: Set<number> = new Set();
-    while (queue.length > 0) {
-        const currentItem = queue.shift()
+    let newFrom = from;
+    let newTo = to;
 
-        if (currentItem === undefined) {
-            continue;
+    if (condition.operator === '>') {
+        if (met) {
+            newFrom = Math.max(newFrom, condition.value + 1);
+        } else {
+            newTo = Math.min(newTo, condition.value);
         }
-
-        const { value, instructionIndex } = currentItem;
-        
-        if (instructionIndex === -1) {
-            solutions.add(value);
-            continue;
-        }
-
-        const currentInstruction = input[instructionIndex];
-        
-        const previousValue = processInstructionBackward(value, currentInstruction);
-
-        if (currentInstruction.condition && !isConditionMet(value, currentInstruction.condition)) {
-            queue.push({ value, instructionIndex: instructionIndex - 1 });
-        }
-
-        if (isConditionMet(previousValue, currentInstruction.condition)) {
-            queue.push({ value: previousValue, instructionIndex: instructionIndex - 1 });
+    } else {
+        if (met) {
+            newTo = Math.min(newTo, condition.value - 1);
+        } else {
+            newFrom = Math.max(newFrom, condition.value);
         }
     }
 
-    return solutions.size;
+    return newFrom <= newTo ? [newFrom, newTo] : null;
+}
+
+// Both ends go backward; `c - acc` flips the range, so sort the ends again
+const processRangeBackward = ([from, to]: Range, instruction: Instruction): Range => {
+    const a = processInstructionBackward(from, instruction);
+    const b = processInstructionBackward(to, instruction);
+
+    return [Math.min(a, b), Math.max(a, b)];
+}
+
+const mergeRanges = (ranges: Range[]): Range[] => {
+    const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+    const merged: Range[] = [];
+
+    for (const range of sorted) {
+        const last = merged[merged.length - 1];
+
+        if (last && range[0] <= last[1] + 1) {
+            last[1] = Math.max(last[1], range[1]);
+        } else {
+            merged.push([range[0], range[1]]);
+        }
+    }
+
+    return merged;
+}
+
+export const solution = (input: Instruction[]): number => {
+    let ranges: Range[] = [[2026, 2026]];
+
+    for (let instructionIndex = input.length - 1; instructionIndex >= 0; instructionIndex -= 1) {
+        const currentInstruction = input[instructionIndex];
+        const previousRanges: Range[] = [];
+
+        for (const range of ranges) {
+            const notExecuted = clipRange(range, false, currentInstruction.condition);
+
+            if (notExecuted) {
+                previousRanges.push(notExecuted);
+            }
+
+            const executed = clipRange(processRangeBackward(range, currentInstruction), true, currentInstruction.condition);
+
+            if (executed) {
+                previousRanges.push(executed);
+            }
+        }
+
+        ranges = mergeRanges(previousRanges);
+    }
+
+    return ranges.reduce((sum, [from, to]) => sum + (to - from + 1), 0);
 };
